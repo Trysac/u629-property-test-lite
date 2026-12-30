@@ -143,7 +143,7 @@ std::string toString(const T& value) {
   if constexpr (std::is_same_v<T, bool>) {
     return value ? "true" : "false";
   } else if constexpr (std::is_same_v<T, char>) {
-    return quoted(std::string_view(&value, 1), '\'');
+    return detail::quoted(std::string_view(&value, 1), '\'');
   } else if constexpr (std::is_floating_point_v<T>) {
     std::array<char, 128> digits{};
     const auto written = std::to_chars(digits.data(), std::to_address(digits.end()), value);
@@ -151,7 +151,7 @@ std::string toString(const T& value) {
   } else if constexpr (std::is_integral_v<T>) {
     return std::to_string(value);
   } else if constexpr (std::is_convertible_v<const T&, std::string_view>) {
-    return quoted(value, '"');
+    return detail::quoted(std::string_view(value), '"');
   } else if constexpr (is_vector<T>::value) {
     std::string out = "[";
     bool first = true;
