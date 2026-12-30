@@ -2,27 +2,24 @@
 
 ## Threat model
 
-`property-test-lite` is a pure library without I/O. The main risks are:
+`property-test-lite` is a library without I/O, network access, or external runtime dependencies.
 
-- **Supply chain**: a compromised dependency, vcpkg port or CI action. Mitigation: standard
-  library only, every vcpkg port pinned by `vcpkg.json`'s `builtin-baseline` and each direct
-  dependency by an exact override, OSV advisories over the upstream release of every installed
-  port and OSV-Scanner over the repository in the gates, Dependabot weekly updates, actions
-  pinned by commit SHA, minimal workflow permissions.
-- **Leaked secrets**: tokens committed by mistake. Mitigation: `gitleaks` runs in the local gates
-  and in CI; `.env` files are git-ignored.
-- **Memory and injection bugs**: buffer overflows, format strings, command injection.
-  Mitigation: clang-tidy (bugprone, cert, clang-analyzer and cppcoreguidelines checks) and the
-  compiler with warnings as errors, and the factory's Semgrep rules
-  (`.semgrep/factory-rules.yml`, `nosemgrep` ignored): no `system`/`popen`, no unbounded
-  `strcpy`/`sprintf`, no non-literal format strings; fix the code instead of silencing it.
-- **Untrusted input**: callers may pass hostile strings. Mitigation: validate input and throw
-  explicit, documented exceptions; use `std::string`, `std::string_view` and bounds-checked
-  access instead of raw buffers.
+### Defended
+
+- Invalid generator bounds are rejected: `gen::integer`, `gen::real`, `gen::string`, and `gen::vector` throw `std::invalid_argument` when the lower bound exceeds the upper bound, and `gen::real` also when a bound is not finite; `gen::one_of` and `gen::element_of` throw `std::invalid_argument` when given an empty list.
+- Exceptions thrown by a property are reported as failures, with the exception's `what()` placed in `Result::message`. Exceptions of generators and shrink functions do not leave `check` either.
+- A filter that rejects 100 generated values in a row does not loop forever: `check` returns `gave_up = true` and the message `filter gave up`.
+- Shrinking is bounded by `Config::max_shrinks` (1000 by default), which counts every value tried, so it also bounds the calls to the property.
+- Generated strings use printable ASCII characters (33 to 126) and lengths within the configured bounds.
+
+### Not defended
+
+- Property code and custom generator code run in the same process and address space with the caller's privileges; the library does not sandbox them.
+- There are no memory or time limits beyond `Config::cases`, `Config::max_shrinks`, and the 100-attempt filter limit. A caller can request very large string or vector bounds and cause large allocations.
+- The library provides no thread-safety or parallel-execution guarantees.
+- Generated values and seeds are not securely erased from memory.
+- The library performs no input parsing, file access, or network access.
 
 ## Publishing
 
-Releases are git tags; publishing to a vcpkg registry or ConanCenter needs a maintainer account
-and a reviewed port, which are never stored in the repository.
-
-To report a vulnerability, see [SECURITY.md](../SECURITY.md).
+The package is not published to a package registry; installation is from the repository. Releases are git tags.
