@@ -9,4 +9,4 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
-- Initial project structure from the factory utility template.
+- Added property-based testing library with composable generators, deterministic seeds, automatic shrinking, and filter gave-up detection.

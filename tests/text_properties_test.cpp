@@ -1,48 +1,60 @@
 #include <catch2/catch_test_macros.hpp>
-#include <catch2/generators/catch_generators.hpp>
-#include <catch2/generators/catch_generators_adapters.hpp>
-#include <catch2/generators/catch_generators_random.hpp>
+#include <catch2/generators/catch_generators_all.hpp>
+
 #include <cstddef>
+#include <cstdint>
 #include <string>
-#include <string_view>
 #include <vector>
 
-#include "trysac/property_test_lite/text.hpp"
+#include "trysac/property_test_lite/property_test_lite.hpp"
 
 namespace lib = trysac::property_test_lite;
 
-namespace {
-
-constexpr std::string_view kWhitespace = " \t\n\v\f\r";
-
-// A string of printable ASCII and the whitespace characters normalize trims, from generated codes.
-std::string text_of(const std::vector<int>& codes) {
-  std::string out;
-  for (const int code : codes) {
-    out.push_back(code < 6 ? kWhitespace.at(static_cast<std::size_t>(code)) : static_cast<char>(code + 26));
-  }
-  return out;
-}
-
-bool is_blank(std::string_view text) { return text.find_first_not_of(kWhitespace) == std::string_view::npos; }
-
-}  // namespace
-
-// Property tests: Catch2 generators draw 200 random strings per property; the test run fixes the seed.
-TEST_CASE("normalizing twice changes nothing", "[text][property]") {
-  const auto input = text_of(GENERATE(take(200, chunk(12, random(0, 100)))));
-  if (!is_blank(input)) {
-    const auto once = lib::normalize(input);
-    CHECK(lib::normalize(once) == once);
+// Property-style tests using Catch2 generators to verify invariants over many random seeds.
+TEST_CASE("integer generator always respects bounds", "[gen][property]") {
+  const auto min = GENERATE(take(5, random(-100, 100)));
+  const auto max = GENERATE(take(5, random(200, 300)));
+  REQUIRE(min <= max);
+  const auto gen = lib::gen::integer<int>(min, max);
+  lib::GenRng rng(static_cast<uint64_t>(GENERATE(take(5, random(1, 100000)))));
+  for (int i = 0; i < 1000; ++i) {
+    const int x = gen.generate(rng);
+    REQUIRE(x >= min);
+    REQUIRE(x <= max);
   }
 }
 
-TEST_CASE("the output has no surrounding whitespace", "[text][property]") {
-  const auto input = text_of(GENERATE(take(200, chunk(12, random(0, 100)))));
-  if (!is_blank(input)) {
-    const auto out = lib::normalize(input);
-    REQUIRE_FALSE(out.empty());
-    CHECK(kWhitespace.find(out.front()) == std::string_view::npos);
-    CHECK(kWhitespace.find(out.back()) == std::string_view::npos);
+TEST_CASE("vector generator sizes within bounds", "[gen][property]") {
+  const auto inner = lib::gen::integer<int>(0, 100);
+  const auto min_size = GENERATE(take(5, random<std::size_t>(0, 5)));
+  const auto max_size = GENERATE(take(5, random<std::size_t>(5, 10)));
+  REQUIRE(min_size <= max_size);
+  const auto gen = lib::gen::vector(inner, min_size, max_size);
+  lib::GenRng rng(static_cast<uint64_t>(GENERATE(take(5, random(1, 100000)))));
+  for (int i = 0; i < 100; ++i) {
+    const auto v = gen.generate(rng);
+    REQUIRE(v.size() >= min_size);
+    REQUIRE(v.size() <= max_size);
+    for (const int x : v) {
+      REQUIRE(x >= 0);
+      REQUIRE(x <= 100);
+    }
+  }
+}
+
+TEST_CASE("string generator length and character range", "[gen][property]") {
+  const auto min_len = GENERATE(take(5, random<std::size_t>(0, 5)));
+  const auto max_len = GENERATE(take(5, random<std::size_t>(5, 10)));
+  REQUIRE(min_len <= max_len);
+  const auto gen = lib::gen::string(min_len, max_len);
+  lib::GenRng rng(static_cast<uint64_t>(GENERATE(take(5, random(1, 100000)))));
+  for (int i = 0; i < 100; ++i) {
+    const std::string s = gen.generate(rng);
+    REQUIRE(s.size() >= min_len);
+    REQUIRE(s.size() <= max_len);
+    for (const char c : s) {
+      REQUIRE(c >= 33);
+      REQUIRE(c <= 126);
+    }
   }
 }
