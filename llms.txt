@@ -1,0 +1,16 @@
+# property-test-lite
+
+> Small property-based testing library for C++20 with composable generators, automatic shrinking and seeds that repeat a failure C++20 library `property-test-lite`, namespace `trysac::property_test_lite`, CMake target
+> `trysac::property_test_lite`, MIT licensed, standard library only.
+
+## Docs
+
+- [README](README.md): problem, install, usage example
+- [AGENTS](AGENTS.md): commands, folder map, conventions, limits
+- [Architecture](docs/ARCHITECTURE.md): shape of the library and its public API
+- [Testing](docs/TESTING.md): how to run and extend the tests
+
+## Optional
+
+- [Stack](docs/STACK.md): tools used and discarded
+- [Changelog](CHANGELOG.md): release history
